@@ -44,6 +44,36 @@ func (vm *VM) Run() error {
 
 		case code.OpAdd, code.OpSub, code.OpMul, code.OpDiv:
 			vm.executeBinaryOperation(op)
+		case code.OpEqual, code.OpNotEqual, code.OpGreaterThan:
+			vm.executeBinaryCompareOperation(op)
+
+		case code.OpMinus:
+			value := vm.pop()
+			if value.Type() != object.INTEGER_OBJ {
+				return fmt.Errorf("invalid operand type: %s", value.Type())
+			}
+			v := value.(*object.Integer).Value
+			vm.push(&object.Integer{Value: -v})
+
+		case code.OpBang:
+			value := vm.pop()
+			if value.Type() == object.BOOLEAN_OBJ {
+				v := value.(*object.Boolean).Value
+				if v {
+					vm.push(object.FALSE)
+				} else {
+					vm.push(object.TRUE)
+				}
+			} else if value.Type() == object.INTEGER_OBJ {
+				v := value.(*object.Integer).Value
+				if v != 0 {
+					vm.push(object.FALSE)
+				} else {
+					vm.push(object.TRUE)
+				}
+			} else {
+				return fmt.Errorf("invalid operand type: %s", value.Type())
+			}
 
 		case code.OpTrue:
 			vm.push(object.TRUE)
@@ -96,6 +126,51 @@ func (vm *VM) executeBinaryOperation(op code.Opcode) error {
 	}
 
 	return vm.executeBinaryIntegerOperation(op, left, right)
+}
+
+func (vm *VM) executeBinaryCompareOperation(op code.Opcode) error {
+	right := vm.pop()
+	left := vm.pop()
+
+	if left.Type() == object.INTEGER_OBJ && right.Type() == object.INTEGER_OBJ {
+		lv := left.(*object.Integer).Value
+		rv := right.(*object.Integer).Value
+		var result bool
+		switch op {
+		case code.OpEqual:
+			result = lv == rv
+		case code.OpNotEqual:
+			result = lv != rv
+		case code.OpGreaterThan:
+			result = lv > rv
+		}
+		if result {
+			vm.push(object.TRUE)
+		} else {
+			vm.push(object.FALSE)
+		}
+	}
+
+	if left.Type() == object.BOOLEAN_OBJ && right.Type() == object.BOOLEAN_OBJ {
+		lv := left.(*object.Boolean).Value
+		rv := right.(*object.Boolean).Value
+		var result bool
+		switch op {
+		case code.OpEqual:
+			result = lv == rv
+		case code.OpNotEqual:
+			result = lv != rv
+		default:
+			return fmt.Errorf("unsupported operator :%d for types: %s %s", op, left.Type(), right.Type())
+		}
+		if result {
+			vm.push(object.TRUE)
+		} else {
+			vm.push(object.FALSE)
+		}
+	}
+
+	return fmt.Errorf("unsupported types for binary compare operation: %s %s", left.Type(), right.Type())
 }
 
 func (vm *VM) executeBinaryIntegerOperation(op code.Opcode, left object.Object, right object.Object) error {
